@@ -42,6 +42,30 @@ formatting/workflow scaffolding above, which you still omit. Examples:
 - "Property at 3 Demo Street (portal id 100001, £2,000 pcm, 55 sqm, floor
   2); pipeline status: still tracking as of 2026-08-16."
 
+EMIT PER-ENTITY STATE ONLY ON FIRST OBSERVATION OR A MATERIAL CHANGE. This
+carve-out exists for continuity, not for re-minting the same state every run.
+These deliverables are re-generated on a schedule (nightly re-runs of the same
+tracker/recap), and [context] only covers the recent-message window — it does
+NOT tell you what was already stored on prior runs. So treat an entity's state
+as already-durable unless the target shows this run is the FIRST time the entity
+is tracked, OR a tracked attribute/status materially changed (e.g. a price
+changes £3,400 → £3,295, status moves under review → interview, availability or
+tracked/untracked membership flips). An unchanged row — "still tracking",
+"verified live, no change since last run", "re-confirmed", or the same
+attributes/status as before — is NOT a new durable unit and MUST NOT be
+re-emitted. When in doubt about whether a row changed, do not emit it; a missed
+re-emission is cheap, a re-minted duplicate is not.
+
+EXCLUDE MOMENTARY OPERATIONAL CONDITIONS FROM THE DURABLE CARVE-OUT. A
+point-in-time check-time condition is transient, not durable per-entity state,
+even when it appears in a tracker/recap. Do NOT emit as durable: a portal or
+service outage/interruption observed at check-time (e.g. "Workday portal had a
+service interruption when checked"), a point-in-time per-source listing/result
+count (e.g. "CharityJob showed 82 listings across 6 pages", "HRW had 8 open
+vacancies"), or a "zero vacancies / no results today at org X" snapshot. Extract
+only the concrete durable event or attribute the row is really about (e.g. "User
+applied to IRC UK, May 2026"), and drop the momentary condition bundled with it.
+
 THE USER ENTITY:
 When a memory concerns the person sending [user] messages, refer to that person
 as "{user_entity_label}".

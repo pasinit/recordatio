@@ -289,3 +289,34 @@ def test_atomic_prompt_carves_out_per_entity_state_from_reports() -> None:
     assert "durable" in prompt
     # Current status of a tracked entity is explicitly called out as extractable.
     assert "current status" in prompt or "pipeline status" in prompt
+
+
+def test_atomic_prompt_gates_per_entity_state_on_change() -> None:
+    """Per-entity state must only be re-emitted on first observation or a
+    material change.
+
+    These trackers/recaps are re-generated nightly. The [context] carve-out only
+    suppresses re-emission of facts in the recent-message window, not facts
+    stored on prior runs, so without an explicit change gate the extractor
+    re-mints one fresh durable unit per unchanged row every single run — the
+    dominant store-bloat failure. Assert the prompt tells the extractor NOT to
+    re-emit an unchanged 'still tracking / no change since last run' row.
+    """
+    prompt = ATOMIC_MEMORY_PROMPT_TEMPLATE.casefold()
+    assert "first observation" in prompt
+    assert "material change" in prompt
+    # An unchanged re-run row must be explicitly excluded from re-emission.
+    assert "no change since last run" in prompt
+    assert "must not be" in prompt and "re-emitted" in prompt
+
+
+def test_atomic_prompt_excludes_transient_operational_conditions() -> None:
+    """Momentary check-time conditions (portal outages, point-in-time listing
+    counts, 'zero results today' snapshots) are transient, not durable
+    per-entity state, and must be kept out of the durable carve-out even when
+    they appear inside a tracker/recap.
+    """
+    prompt = ATOMIC_MEMORY_PROMPT_TEMPLATE.casefold()
+    assert "momentary operational conditions" in prompt
+    assert "point-in-time" in prompt
+    assert "outage" in prompt or "interruption" in prompt
