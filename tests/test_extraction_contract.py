@@ -270,6 +270,58 @@ def test_schema_proposals_are_isolated_to_schema_prompt() -> None:
     assert "schema_proposals" in SCHEMA_PROPOSAL_PROMPT_TEMPLATE
 
 
+def test_event_date_anchors_valid_from_not_ingest_time() -> None:
+    """A unit that restates a dated-in-the-past snapshot must be stamped
+    valid_from=<content date>, not valid_from=now.
+
+    Regression for the tommaso/homey memory contradictions: homey's recap
+    re-stated its '2026-11-04 run' ledger and the extractor minted those stale
+    snapshots with valid_from=today, which (a) let the restatement falsely
+    supersede the genuinely-current record (it looked newest) and (b) escaped
+    episodic dedup as a different-day event. asserted_at must stay the ingest
+    time; only valid_from is anchored to the event date.
+    """
+    now = datetime(2026, 12, 12, tzinfo=UTC)
+    result = _coerce_extraction_result(
+        {
+            "units": [
+                {
+                    "type": "episodic",
+                    "content": "homey LET AGREED on 2026-11-04.",
+                    "event_date": "2026-11-04",
+                },
+                {"type": "semantic", "content": "User prefers short emails."},
+                {
+                    "type": "episodic",
+                    "content": "A dated note with an unparseable date.",
+                    "event_date": "not-a-date",
+                },
+            ],
+            "entity_mentions": [],
+            "attributes": [],
+            "relations": [],
+            "schema_proposals": [],
+            "topics": [],
+        },
+        now=now,
+        relation_types=[],
+        topics=[],
+        side=ExtractionSide.OUTPUT,
+    )
+
+    dated, undated, unparseable = result.units
+    # The restated-past snapshot is anchored to the date in its content.
+    assert dated.valid_from == datetime(2026, 11, 4, tzinfo=UTC)
+    # asserted_at is still the ingest timestamp (when we learned of it).
+    assert dated.asserted_at == now
+    # A unit with no event_date falls back to ingest time.
+    assert undated.valid_from == now
+    assert undated.asserted_at == now
+    # An unparseable event_date also falls back to ingest time (never raises).
+    assert unparseable.valid_from == now
+    assert unparseable.asserted_at == now
+
+
 def test_atomic_prompt_carves_out_per_entity_state_from_reports() -> None:
     """A tracker/recap's per-entity STATE must be extracted as durable, not
     dropped as report scaffolding.

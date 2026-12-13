@@ -4,7 +4,7 @@ import logging
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time
 
 from pontifex import Pontifex
 from pydantic import BaseModel, ConfigDict, Field
@@ -298,12 +298,43 @@ def _load_topics(store: Store) -> list[tuple[str, str]]:
     return [(r.name, r.description) for r in rows]
 
 
+def _parse_event_date(value: str | None) -> datetime | None:
+    """Parse an extractor-supplied event date into a UTC-aware datetime.
+
+    Episodic/dated units carry ``event_date`` — the date the content itself
+    asserts the fact or event was true. Returns ``None`` when the field is
+    absent or unparseable so the caller can fall back to the ingest time.
+    Accepts ISO 8601 dates (``2026-11-04``) and datetimes (including a
+    trailing ``Z``); naive values are treated as UTC by convention.
+    """
+    if not value:
+        return None
+    text = value.strip()
+    if not text:
+        return None
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        try:
+            parsed = datetime.combine(date.fromisoformat(text), time())
+        except ValueError:
+            return None
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
+
+
 def _to_unit(candidate: AtomicMemoryUnit, now: datetime) -> KnowledgeUnit:
+    # asserted_at is always the ingest timestamp. valid_from is anchored to the
+    # date the content asserts (``event_date``) when the extractor supplies a
+    # parseable one, so a restated past snapshot is dated to when it was true
+    # rather than to today — otherwise reconcile's recency logic (which keys on
+    # valid_from) can let the stale restatement falsely supersede the current
+    # record or escape episodic dedup as a different-day event.
+    event_date = _parse_event_date(candidate.event_date)
     return KnowledgeUnit(
         type=candidate.type,
         content=candidate.content,
         asserted_at=now,
-        valid_from=now,
+        valid_from=event_date or now,
         provenance=candidate.provenance,
     )
 

@@ -15,9 +15,18 @@ schema, topics, or schema proposals in this pass.
 
 Each "units" item is:
 {{"id": "<optional local id>", "type": "semantic|episodic|procedural",
- "content": "<concise self-contained statement>", "provenance": "extraction",
- "confidence": 0.0-1.0,
+ "content": "<concise self-contained statement>",
+ "event_date": "<YYYY-MM-DD the content asserts, when dated; else omit>",
+ "provenance": "extraction", "confidence": 0.0-1.0,
  "evidence": [{{"source": "target", "quote": "..."}}]}}.
+
+EVENT DATE — when a unit restates something that happened or was true on a
+specific date that the content itself names (an episodic/event unit, or a
+dated snapshot carried over from an earlier run), set "event_date" to THAT
+date (YYYY-MM-DD) as asserted by the content, NOT the date of this
+conversation. Omit "event_date" when the content carries no explicit date.
+This anchors the memory to when it was actually true, so a restated past
+snapshot is not mis-recorded as a brand-new fact dated today.
 
 DO NOT extract units that describe conversation mechanics, including resumed
 sessions, memory state, acknowledgements, greetings, or prior context gaps.
