@@ -233,6 +233,15 @@ class AtomicMemoryUnit(_CandidateModel):
         BeforeValidator(_strip_required_text),
         Field(min_length=1, max_length=_MAX_MEMORY_CONTENT_CHARS),
     ]
+    event_date: Annotated[OptionalText, Field(default=None, max_length=32)] = Field(
+        default=None,
+        description=(
+            "Date the content asserts the fact/event was true (ISO 8601), for episodic or "
+            "otherwise dated-in-the-past units. Used to anchor valid_from to when the memory "
+            "was actually true rather than to ingest time. Omit when the content carries no "
+            "explicit date."
+        ),
+    )
     provenance: Annotated[
         str,
         BeforeValidator(_strip_required_text),
