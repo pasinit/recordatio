@@ -289,3 +289,26 @@ def test_atomic_prompt_carves_out_per_entity_state_from_reports() -> None:
     assert "durable" in prompt
     # Current status of a tracked entity is explicitly called out as extractable.
     assert "current status" in prompt or "pipeline status" in prompt
+
+
+def test_atomic_prompt_routes_point_in_time_status_to_episodic() -> None:
+    """A dated / "as of <date>" status must be typed episodic, not semantic.
+
+    The extraction LLM is the sole decider of a unit's type and the pipeline
+    stores that choice verbatim (no post-processing reclassifies semantic vs
+    episodic). Without an explicit temporal-typing rule, time-bound snapshots
+    like "User has confirmed no applications as of 4 Nov 2026" get typed
+    semantic, so a dated status reads as a standing truth and later contradicts
+    the real current state. Assert the prompt carries the temporal-typing rule:
+    point-in-time status -> episodic, timeless facts only -> semantic.
+    """
+    prompt = ATOMIC_MEMORY_PROMPT_TEMPLATE.casefold()
+    # The rule anchors on the "as of <date>" / point-in-time phrasing.
+    assert "as of" in prompt
+    assert "point-in-time" in prompt
+    # Episodic is the required type for a changeable/dated status...
+    assert "episodic" in prompt
+    # ...and semantic is explicitly reserved for timeless facts.
+    assert "timeless" in prompt
+    # The prohibition on emitting a dated status as semantic is explicit.
+    assert "never emit a dated" in prompt

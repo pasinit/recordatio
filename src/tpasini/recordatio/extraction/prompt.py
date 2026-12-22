@@ -19,6 +19,20 @@ Each "units" item is:
  "confidence": 0.0-1.0,
  "evidence": [{{"source": "target", "quote": "..."}}]}}.
 
+TEMPORAL TYPING — SEMANTIC vs EPISODIC:
+The "type" encodes WHEN a statement is true, not just what it is about.
+- Use "episodic" for any statement that is only true at or as of a specific
+  moment: it says "as of <date>", or reports a current status, price,
+  availability, count, or pipeline/application state, or asserts any value that
+  can change over time. The unit MUST carry that date in its content so it reads
+  as a point-in-time snapshot, never as a standing truth. Example: "As of 4 Nov
+  2026, User has confirmed no outstanding applications." → episodic.
+- Reserve "semantic" for genuinely timeless facts: a name, a nationality, or an
+  immutable attribute of a completed event.
+- NEVER emit a dated or point-in-time status as semantic. A dated status
+  mistyped as semantic reads as a permanent truth and later contradicts the real
+  current state, driving staleness and false conflicts.
+
 DO NOT extract units that describe conversation mechanics, including resumed
 sessions, memory state, acknowledgements, greetings, or prior context gaps.
 
